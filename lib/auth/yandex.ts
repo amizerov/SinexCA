@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {oauthOrigin} from "./app-origin";
 export class YandexAuthError extends Error {
   constructor(public code:string){super(code);}
 }
@@ -10,9 +11,7 @@ async function providerError(response:Response){
 export function yandexAvailable(){return !!(process.env.YANDEX_CLIENT_ID?.trim()&&process.env.YANDEX_CLIENT_SECRET?.trim());}
 export function yandexConfig(request:Request){
   if(!yandexAvailable())throw new Error("Yandex OAuth is not configured");
-  const url=new URL(process.env.SINEX_APP_URL||request.url),local=["localhost","127.0.0.1","[::1]"].includes(url.hostname);
-  if(url.protocol!=="https:"&&!(url.protocol==="http:"&&local))throw new Error("Yandex OAuth requires HTTPS or localhost");
-  if(!process.env.SINEX_APP_URL&&!local)throw new Error("Set SINEX_APP_URL for a public deployment");
+  const url=new URL(oauthOrigin(request));
   return {clientId:process.env.YANDEX_CLIENT_ID!.trim(),clientSecret:process.env.YANDEX_CLIENT_SECRET!.trim(),origin:url.origin,redirectUri:`${url.origin}/api/auth/yandex/callback`};
 }
 export function readYandexIdentity(payload:unknown,clientId:string){

@@ -5,12 +5,12 @@ import { googleConfig,verifyGoogleIdentity,completeGoogleProfile } from "@/lib/a
 import { tokenHash } from "@/lib/auth/password";
 import { requestAccount,getAccountStore,sessionCookie,authHeaders } from "@/lib/server/accounts";
 import { AccountError } from "@/lib/server/account-store";
+import { authRedirect } from "@/lib/server/auth-redirect";
 export const runtime="nodejs";
 export async function GET(request:Request) {
-  let destination=new URL("/",request.url);
   let response:NextResponse;
   try {
-    const config=googleConfig(request);destination=new URL("/",config.origin);
+    const config=googleConfig(request);
     const query=new URL(request.url).searchParams,state=query.get("state"),cookie=(await cookies()).get("sinex_oauth")?.value;
     if(!state || state.length>200 || !cookie || !timingSafeEqual(Buffer.from(tokenHash(state)),Buffer.from(tokenHash(cookie)))) throw new Error("Invalid state");
     const current=await requestAccount(),store=getAccountStore();
@@ -22,10 +22,9 @@ export async function GET(request:Request) {
     const tokens=await result.json();if(typeof tokens.id_token!=="string") throw new Error("Missing ID token");
     const identity=await completeGoogleProfile(await verifyGoogleIdentity(tokens.id_token,config.clientId,String(flow.nonce)),tokens.access_token);
     const account=store.google(identity.sub,identity.email,current.session,identity);store.revoke(current.token);
-    response=sessionCookie(NextResponse.redirect(destination),account.token,request);
+    response=sessionCookie(authRedirect(request),account.token,request);
   } catch(error) {
-    destination.searchParams.set("auth_error",error instanceof AccountError&&error.code==="LINK_REQUIRED"?"LINK_REQUIRED":"GOOGLE_FAILED");
-    response=NextResponse.redirect(destination);
+    response=authRedirect(request,{auth_error:error instanceof AccountError&&error.code==="LINK_REQUIRED"?"LINK_REQUIRED":"GOOGLE_FAILED"});
   }
   response.cookies.set("sinex_oauth","",{httpOnly:true,sameSite:"lax",path:"/api/auth/google",maxAge:0});
   Object.entries(authHeaders).forEach(([key,value])=>response.headers.set(key,value));return response;

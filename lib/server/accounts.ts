@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { AccountStore, SESSION_MAX_AGE, AccountError } from "./account-store";
 import { isSameOrigin } from "@/lib/drawings/same-origin";
 import { z } from "zod";
+import { appOrigin } from "@/lib/auth/app-origin";
 export const SESSION_COOKIE = "sinex_session";
 const STORE_VERSION=10;
 const singleton=globalThis as typeof globalThis & {sinexAccountStore?:AccountStore;sinexAccountStoreVersion?:number};
@@ -20,7 +21,7 @@ export async function requestAccount() {
   return session ? {token:token!,session,fresh:false} : {...store.createGuest(),fresh:true};
 }
 export function sessionCookie(response:NextResponse, token:string, request:Request) {
-  response.cookies.set(SESSION_COOKIE,token,{httpOnly:true,sameSite:"lax",secure:new URL(process.env.SINEX_APP_URL || request.url).protocol==="https:",path:"/",maxAge:SESSION_MAX_AGE});
+  response.cookies.set(SESSION_COOKIE,token,{httpOnly:true,sameSite:"lax",secure:new URL(appOrigin(request)).protocol==="https:",path:"/",maxAge:SESSION_MAX_AGE});
   return response;
 }
 export const authHeaders={"Cache-Control":"no-store","Referrer-Policy":"no-referrer"};

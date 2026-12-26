@@ -2,6 +2,7 @@ import {randomBytes,createHash} from "node:crypto";
 import {NextResponse} from "next/server";
 import {requestAccount,getAccountStore,sessionCookie,authHeaders} from "@/lib/server/accounts";
 import {yandexConfig} from "@/lib/auth/yandex";
+import {authRedirect} from "@/lib/server/auth-redirect";
 export const runtime="nodejs";
 export async function GET(request:Request){
   try{
@@ -13,5 +14,5 @@ export async function GET(request:Request){
     const response=NextResponse.redirect(url);Object.entries(authHeaders).forEach(([key,value])=>response.headers.set(key,value));
     response.cookies.set("sinex_yandex_oauth",state,{httpOnly:true,sameSite:"lax",secure:config.origin.startsWith("https:"),path:"/api/auth/yandex",maxAge:600});
     return current.fresh?sessionCookie(response,current.token,request):response;
-  }catch{return NextResponse.redirect(new URL("/?auth_error=YANDEX_UNAVAILABLE",request.url));}
+  }catch{return authRedirect(request,{auth_error:"YANDEX_UNAVAILABLE"});}
 }

@@ -59,13 +59,13 @@ test("Yandex exchanges code with PKCE and reads profile using an authorization h
   assert.equal(new Headers(calls[1].init?.headers).get("Authorization"),"OAuth access-token");assert.ok(!calls[1].url.includes("access-token"));
   await assert.rejects(()=>exchangeYandexCode(config,"code","verifier",(async()=>new Response(null,{status:401})) as typeof fetch));
 });
-test("Yandex config rejects unsafe public origins",()=>{
+test("Yandex config requires an explicit public origin and upgrades HTTP to HTTPS",()=>{
   const previous={id:process.env.YANDEX_CLIENT_ID,secret:process.env.YANDEX_CLIENT_SECRET,url:process.env.SINEX_APP_URL};
   try{
     process.env.YANDEX_CLIENT_ID="client";process.env.YANDEX_CLIENT_SECRET="secret";delete process.env.SINEX_APP_URL;
     assert.equal(yandexConfig(new Request("http://localhost:3002/api/auth/yandex")).redirectUri,"http://localhost:3002/api/auth/yandex/callback");
     assert.throws(()=>yandexConfig(new Request("https://untrusted.example/api/auth/yandex")));
-    process.env.SINEX_APP_URL="http://public.example";assert.throws(()=>yandexConfig(new Request("http://localhost:3002")));
+    process.env.SINEX_APP_URL="http://public.example";assert.equal(yandexConfig(new Request("http://localhost:3002")).origin,"https://public.example");
   }finally{
     for(const [key,value] of Object.entries({YANDEX_CLIENT_ID:previous.id,YANDEX_CLIENT_SECRET:previous.secret,SINEX_APP_URL:previous.url}))if(value===undefined)delete process.env[key];else process.env[key]=value;
   }

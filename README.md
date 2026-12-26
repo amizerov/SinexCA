@@ -129,6 +129,8 @@ API: `GET /api/drawings?exchange=binance&marketType=spot&symbol=BTCUSDT` воз�
 
 Настройка Яндекс ID:
 
+На сервере используйте `SINEX_APP_URL=https://sinex.argoai.ru` (без обратного слеша перед двоеточием). Для совместимости OAuth также нормализует `http://` и `http\://` в публичный HTTPS-адрес; локальный HTTP сохраняется. Адреса возврата и Secure-cookie используют тот же адрес. После изменения `.env` перезапустите серверный процесс приложения.
+
 1. Создайте [приложение для авторизации пользователей](https://oauth.yandex.ru/client/new/id/) с названием Sinex broker. Выберите веб-сервис и доступы `login:email`, `login:info`, `login:avatar` (почта, имя, портрет).
 2. Добавьте Redirect URI `http://localhost:3002/api/auth/yandex/callback`. Для рабочего сайта добавьте `https://sinex.argoai.ru/api/auth/yandex/callback`.
 3. Сохраните `YANDEX_CLIENT_ID` и `YANDEX_CLIENT_SECRET` только в `.env.local` или переменных окружения сервера. `SINEX_APP_URL` должен совпадать с адресом сайта: локально `http://localhost:3002`, на сервере `https://sinex.argoai.ru`. После изменения переменных перезапустите свой dev-процесс.

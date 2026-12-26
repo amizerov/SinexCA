@@ -1,12 +1,11 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { z } from "zod";
+import { oauthOrigin } from "./app-origin";
 const keys=createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 export function googleAvailable() {return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);}
 export function googleConfig(request:Request) {
   if(!googleAvailable()) throw new Error("Google OAuth is not configured");
-  const origin=new URL(process.env.SINEX_APP_URL || request.url);
-  if(origin.protocol!=="https:" && !(origin.protocol==="http:" && ["localhost","127.0.0.1","[::1]"].includes(origin.hostname))) throw new Error("Google OAuth requires HTTPS or localhost");
-  if(!process.env.SINEX_APP_URL && !["localhost","127.0.0.1","[::1]"].includes(origin.hostname)) throw new Error("Set SINEX_APP_URL for a public deployment");
+  const origin=new URL(oauthOrigin(request));
   return {clientId:process.env.GOOGLE_CLIENT_ID!,clientSecret:process.env.GOOGLE_CLIENT_SECRET!,origin:origin.origin,redirectUri:`${origin.origin}/api/auth/google/callback`};
 }
 export async function verifyGoogleIdentity(token:string,clientId:string,nonce:string,getKey:JWTVerifyGetKey=keys) {
