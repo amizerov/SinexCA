@@ -9,7 +9,12 @@ import {initializePredictionTables,PredictionStore} from "./prediction-store";
 import {initializeVisitTables} from "./visit-store";
 export const OWNER_EMAIL = "andrey@mizerov.net";
 export const SESSION_MAX_AGE = 30 * 86400;
-export class AccountError extends Error { constructor(message: string, public status = 400, public code = "ACCOUNT_ERROR") { super(message); } }
+export class AccountError extends Error {
+  readonly accountError = true;
+  constructor(message: string, public status = 400, public code = "ACCOUNT_ERROR") { super(message); }
+  // Pages and routes are bundled separately but share one store, so class identity differs between them.
+  static [Symbol.hasInstance](value: unknown): value is AccountError { return value instanceof Error && "accountError" in value; }
+}
 export class AccountStore {
   readonly db: DatabaseSync;
   constructor(path: string, bootstrapOwner = true) {

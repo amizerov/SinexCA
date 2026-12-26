@@ -35,7 +35,7 @@ try{
   }
   await page.goto(link);await page.getByRole("link",{name:"Сделать свой прогноз"}).waitFor();
   assert.match(await page.locator('meta[property="og:image"]').getAttribute("content"),/\/image\?r=open$/);
-  assert.equal((await page.request.get(`${base}/btc/${randomUUID()}`)).status(),404);assert.equal((await page.request.get(`${base}/stats`)).status(),404);
+  assert.equal((await page.request.get(`${base}/btc/${randomUUID()}`)).status(),404);const gate=await (await page.request.get(`${base}/stats`)).text();assert.match(gate,/только владельцу сайта/);assert.doesNotMatch(gate,/Откуда пришли/);
   await page.goto(`${base}/?exchange=okx&pair=ETH-USDT&tf=4h`);
   await page.waitForFunction(()=>document.querySelector(".asset-name h1")?.textContent==="ETH/USDT"&&document.querySelector(".asset-identity p")?.textContent.startsWith("OKX"));
   assert.match(await page.locator('meta[property="og:title"]').getAttribute("content"),/ETH\/USDT на OKX/);

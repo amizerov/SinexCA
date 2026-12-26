@@ -1,0 +1,139 @@
+{
+  "name": "Угадай BTC | пост в Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 19 * * *"
+            }
+          ]
+        }
+      },
+      "id": "b1e7a1d0-0001-4a00-8000-000000000001",
+      "name": "Каждый день в 19:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=5m&limit=289",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "b1e7a1d0-0002-4a00-8000-000000000002",
+      "name": "Цена BTC",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = JSON.parse($input.first().json.data);\nif (!Array.isArray(rows) || rows.length !== 289) throw new Error('Binance вернул неполные данные');\nconst first = rows[0], last = rows[288];\nif (last[0] - first[0] !== 86400000 || Date.now() - last[0] > 600000) throw new Error('Цена BTC устарела');\n\nconst before = Number(first[1]), now = Number(last[1]);\nif (!(before > 0 && now > 0)) throw new Error('Некорректная цена BTC');\nconst change = (now - before) / before * 100;\nconst usd = value => '$' + Math.round(value).toLocaleString('en-US').replace(/,/g, ' ');\nconst size = Math.abs(change).toFixed(2).replace('.', ',') + '%';\nconst flat = Math.abs(change) < 0.005;\nconst title = flat ? '⚪ Биткоин почти не изменился' : change > 0 ? '🟢 Биткоин вырос на ' + size : '🔴 Биткоин упал на ' + size;\n\nreturn [{ json: { text: [\n  '<b>' + title + '</b>',\n  '',\n  'Вчера: ' + usd(before),\n  'Сегодня: ' + usd(now),\n  '',\n  '<b>А завтра выше или ниже?</b>',\n  'Один клик, без ставок и регистрации.',\n].join(String.fromCharCode(10)) } }];"
+      },
+      "id": "b1e7a1d0-0003-4a00-8000-000000000003",
+      "name": "Собрать пост",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "@ВАШ_КАНАЛ",
+        "text": "={{ $json.text }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "🎮 Сделать прогноз",
+                    "additionalFields": {
+                      "url": "https://sinex.argoai.ru/btc?utm_source=telegram"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "b1e7a1d0-0004-4a00-8000-000000000004",
+      "name": "Опубликовать в канал",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Каждый день в 19:00": {
+      "main": [
+        [
+          {
+            "node": "Цена BTC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Цена BTC": {
+      "main": [
+        [
+          {
+            "node": "Собрать пост",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Собрать пост": {
+      "main": [
+        [
+          {
+            "node": "Опубликовать в канал",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow"
+  },
+  "pinData": {}
+}
