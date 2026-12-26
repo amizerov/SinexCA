@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState,useCallback,useRef } from "react";
 import Link from "next/link";
-import { Info, ListOrdered,PanelRight,Activity,CircleHelp } from "lucide-react";
+import { Info, ListOrdered,PanelRight,Activity,CircleHelp,Trophy } from "lucide-react";
 import { useMarketResource } from "@/hooks/use-market-resource";
 import { useMarketCandles } from "@/hooks/use-market-candles";
 import { useMarketTickers } from "@/hooks/use-market-tickers";
@@ -40,11 +40,14 @@ import {useFloatingNotice} from "@/components/FloatingNotices";
 import {useWorkspacePreferences} from "@/hooks/use-workspace-preferences";
 import {recordRecentPair} from "@/lib/ui/recent-pairs";
 import {favoriteKey} from "@/lib/ui/market-panel-settings";
+import {pairLink,parsePairLink} from "@/lib/market/pair-link";
+import {CopyLinkButton} from "@/components/CopyLinkButton";
 
 export function MarketDashboard() {
   const {session}=useAccount();
   const workspacePreferences=useWorkspacePreferences();
   const lastViewed=useRef("");
+  const linkRead=useRef(false);
   const orders=useDemoOrders();
   const wide=useDockViewport();
   const mobile=useMobileViewport();
@@ -89,6 +92,11 @@ export function MarketDashboard() {
     lastViewed.current=key;
     workspacePreferences.update({recentPairs:recordRecentPair(workspacePreferences.settings.recentPairs,pair)});
   },[pair,market.loading,market.candles.length,workspacePreferences]);
+  useEffect(()=>{
+    if(!workspacePreferences.ready)return;
+    if(!linkRead.current){linkRead.current=true;const link=parsePairLink(new URLSearchParams(location.search));if(link){updateWorkspace(link);return;}}
+    if(pair?.exchange===exchange&&pair.marketType===marketType)window.history.replaceState(null,"",pairLink(pair,timeframe,location.search));
+  },[workspacePreferences.ready,pair,exchange,marketType,timeframe,updateWorkspace]);
   function openSavedPair(saved:TradingPair){
     setSearch("");
     updateWorkspace({exchange:saved.exchange,marketType:saved.marketType,quote:saved.quoteAsset,selected:saved.baseAsset,selectedQuote:saved.quoteAsset,timeframe:marketTimeframe(saved.exchange,saved.marketType,timeframe)});
@@ -149,6 +157,7 @@ export function MarketDashboard() {
     <header className="topbar">
       <Link href="/" className="brand" aria-label="Sinex — главная"><span className="brand-mark"><BrandMark size={24} /></span><span className="brand-name">Sinex<small>terminal</small></span></Link>
       <div className="market-type-switch" role="group" aria-label="Тип рынка"><button disabled={!workspacePreferences.ready} aria-pressed={marketType==="spot"} onClick={()=>changeMarketType("spot")}>Спот</button><button disabled={!workspacePreferences.ready} aria-pressed={marketType==="futures"} onClick={()=>changeMarketType("futures")}>Фьючерсы</button></div>
+      <Link href="/btc" className="game-link" title="Угадай BTC: ежедневный прогноз"><Trophy size={15}/><span>Угадай BTC</span></Link>
       <div className="exchange-controls">
         <div className="exchange-tabs" role="group" aria-label="Биржи">{EXCHANGE_IDS.map(id => <button key={id} disabled={marketType==="futures"&&!supportsFutures(id)} title={marketType==="futures"&&!supportsFutures(id)?"Фьючерсы этой биржи пока недоступны":undefined} aria-pressed={exchange === id} onClick={() => changeExchange(id)}>{EXCHANGES[id].name}</button>)}</div>
         <select className="exchange-select" aria-label="Биржа" value={exchange} onChange={e => changeExchange(e.target.value as ExchangeId)}>{EXCHANGE_IDS.map(id => <option key={id} value={id} disabled={marketType==="futures"&&!supportsFutures(id)}>{EXCHANGES[id].name}</option>)}</select>
@@ -165,7 +174,7 @@ export function MarketDashboard() {
       {!tradeColumn&&trades}
       <main className="main-content">
         <section className="asset-header" aria-label="Выбранная пара">
-          <div className="asset-identity"><button className="coin-info-trigger" onClick={()=>setCoinInfoOpen(true)} disabled={!pair} aria-label={`Информация о ${pair?.baseAsset||selected}`} title="Информация о монете"><CoinIcon asset={pair?.baseAsset || selected}/></button><div><div className="asset-name"><h1><button className="coin-name-trigger" onClick={openInstrumentPicker} disabled={!pair} aria-label="Выбрать инструмент">{pair?.baseAsset || selected}<span>/{quote}</span></button></h1><button className="instrument-info-button" disabled={!pair||!workspacePreferences.ready} onClick={()=>setContractInfo(contractKey)} aria-label={marketType==="futures"?"Информация о контракте":"Информация об инструменте"} title="Характеристики инструмента" aria-haspopup="dialog"><Info size={16}/></button></div><p>{config.name} · {marketType==="futures"?`Фьючерсы · ${quote} Perpetual`:"Spot"}</p></div></div>
+          <div className="asset-identity"><button className="coin-info-trigger" onClick={()=>setCoinInfoOpen(true)} disabled={!pair} aria-label={`Информация о ${pair?.baseAsset||selected}`} title="Информация о монете"><CoinIcon asset={pair?.baseAsset || selected}/></button><div><div className="asset-name"><h1><button className="coin-name-trigger" onClick={openInstrumentPicker} disabled={!pair} aria-label="Выбрать инструмент">{pair?.baseAsset || selected}<span>/{quote}</span></button></h1><button className="instrument-info-button" disabled={!pair||!workspacePreferences.ready} onClick={()=>setContractInfo(contractKey)} aria-label={marketType==="futures"?"Информация о контракте":"Информация об инструменте"} title="Характеристики инструмента" aria-haspopup="dialog"><Info size={16}/></button><CopyLinkButton className="instrument-info-button" iconOnly disabled={!pair} path={pair?pairLink(pair,timeframe):"/"} label="Скопировать ссылку на пару"/></div><p>{config.name} · {marketType==="futures"?`Фьючерсы · ${quote} Perpetual`:"Spot"}</p></div></div>
           <div className={`price-summary ${staleTicker ? "stale" : ""}`}>
             <div className="main-price"><span className="price-label">Последняя цена</span><div className="price-line"><strong>{price(lastPrice)}</strong><span>{quote}</span></div></div>
             <div className="price-stat change-stat"><span>Изменение · 24ч</span><strong className={change == null ? "muted" : change < 0 ? "negative" : "positive"}>{percent(change)}</strong></div>
@@ -194,7 +203,7 @@ export function MarketDashboard() {
     {orderDraft&&orderDraft.ownerId===session?.ownerId&&<DemoOrderDialog key={`${session?.ownerId}:${orderDraft.pair.exchange}:${orderDraft.pair.marketType}:${orderDraft.pair.symbol}`} pair={orderDraft.pair} draft={orderDraft} currentPrice={pair?.exchange===orderDraft.pair.exchange&&pair?.marketType===orderDraft.pair.marketType&&pair?.symbol===orderDraft.pair.symbol?lastPrice:undefined} orders={orders} close={()=>setOrderDraft(null)}/>}
     <footer className="terminal-footer">
       <span>Sinex — криптовалютный терминал</span>
-      <nav aria-label="Основные разделы"><Link href="/prices">Цены на биржах</Link><Link href="/help">Справка</Link><Link href="/learn">Обучение</Link><Link href="/developers">Разработчикам</Link><Link href="/blog">Блог</Link><Link href="/about">О проекте</Link></nav>
+      <nav aria-label="Основные разделы"><Link href="/btc">Угадай BTC</Link><Link href="/prices">Цены на биржах</Link><Link href="/help">Справка</Link><Link href="/learn">Обучение</Link><Link href="/developers">Разработчикам</Link><Link href="/blog">Блог</Link><Link href="/about">О проекте</Link></nav>
       <LayoutStatus/>
     </footer>
   </div></PanelDockProvider></TerminalLayoutsProvider>;

@@ -5,6 +5,8 @@ import { mkdirSync, existsSync, writeFileSync, readFileSync } from "node:fs";
 import { tokenHash } from "@/lib/auth/password";
 import type { AccountSession } from "@/lib/auth/types";
 import {initializePaperTables,PaperStore,PaperAccountError} from "./paper-store";
+import {initializePredictionTables,PredictionStore} from "./prediction-store";
+import {initializeVisitTables} from "./visit-store";
 export const OWNER_EMAIL = "andrey@mizerov.net";
 export const SESSION_MAX_AGE = 30 * 86400;
 export class AccountError extends Error { constructor(message: string, public status = 400, public code = "ACCOUNT_ERROR") { super(message); } }
@@ -29,7 +31,7 @@ export class AccountStore {
       CREATE TABLE IF NOT EXISTS account_migrations(name TEXT PRIMARY KEY,completed_at INTEGER NOT NULL);`);
     this.db.exec("CREATE TABLE IF NOT EXISTS private_indicator_settings(owner_id TEXT PRIMARY KEY REFERENCES workspace_owners(id),revision INTEGER NOT NULL,settings TEXT NOT NULL,mutation_id TEXT NOT NULL,updated_at INTEGER NOT NULL);");
     this.db.exec("CREATE TABLE IF NOT EXISTS account_avatar_images(user_id TEXT PRIMARY KEY REFERENCES account_users(id),content BLOB NOT NULL,version TEXT NOT NULL,updated_at INTEGER NOT NULL);");
-    initializePaperTables(this.db);
+    initializePaperTables(this.db);initializePredictionTables(this.db);initializeVisitTables(this.db);
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const columns=new Set(this.db.prepare("PRAGMA table_info(account_users)").all().map(column=>column.name));
@@ -130,6 +132,7 @@ export class AccountStore {
   private mergeGuest(guest: AccountSession, ownerId: string) {
     if (guest.user || guest.ownerId === ownerId) return;
     try{new PaperStore(this.db).transferGuest(guest.ownerId,ownerId);}catch(error){if(error instanceof PaperAccountError)throw new AccountError(error.message,error.status,error.code);throw error;}
+    new PredictionStore(this.db).transferGuest(guest.ownerId,ownerId);
     const docs = this.db.prepare("SELECT * FROM private_documents WHERE owner_id=?").all(guest.ownerId);
     for (const doc of docs) {
       const scope = [doc.exchange!, doc.market_type!, doc.symbol!];
